@@ -7,16 +7,41 @@
     <style>html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}</style>
     <!-- Touch support added for Nebula Arcade: turns taps and drags into the mouse events the game expects. -->
     <script>
+        // Only a touch that starts on the table aims, and only that one finger is followed. Before, every
+        // touch counted: a thumb pulling the power bar also dragged the cue around, and taps on the lobby's
+        // buttons and code box were swallowed, so they did nothing on an iPad.
         (function () {
-            function send(name, e) {
-                if (typeof window[name] !== 'function') return;
-                var t = e.changedTouches[0];
-                window[name]({ pageX: t.pageX, pageY: t.pageY, which: 1 });
-                e.preventDefault();
+            var aimFinger = null;
+            function find(e) {
+                for (var i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === aimFinger) return e.changedTouches[i];
+                return null;
             }
-            document.addEventListener('touchstart', function (e) { send('handleMouseDown', e); }, { passive: false });
-            document.addEventListener('touchmove', function (e) { send('handleMouseMove', e); }, { passive: false });
-            document.addEventListener('touchend', function (e) { send('handleMouseUp', e); }, { passive: false });
+            function send(name, t) {
+                if (typeof window[name] === 'function') window[name]({ pageX: t.pageX, pageY: t.pageY, which: 1 });
+            }
+            document.addEventListener('touchstart', function (e) {
+                if (e.target.id !== 'screen') return;            // lobby, keyboard, power bar: let them handle it
+                e.preventDefault();
+                if (aimFinger !== null) return;
+                var t = e.changedTouches[0];
+                aimFinger = t.identifier;
+                send('handleMouseDown', t);
+            }, { passive: false });
+            document.addEventListener('touchmove', function (e) {
+                var t = find(e);
+                if (!t) return;
+                e.preventDefault();
+                send('handleMouseMove', t);
+            }, { passive: false });
+            function end(e) {
+                var t = find(e);
+                if (!t) return;
+                e.preventDefault();
+                aimFinger = null;
+                send('handleMouseUp', t);
+            }
+            document.addEventListener('touchend', end, { passive: false });
+            document.addEventListener('touchcancel', end, { passive: false });
         })();
     </script>
     <link rel="stylesheet" type="text/css" href="css/game-layout.css"/>

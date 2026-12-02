@@ -70,7 +70,7 @@ function initTouchUI() {
     bar.addEventListener('pointermove', move);
     bar.addEventListener('pointerup', up);
     bar.addEventListener('pointercancel', up);
-    ['touchstart', 'touchend', 'mousedown', 'mouseup'].forEach(function (type) {
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'mousedown', 'mouseup'].forEach(function (type) {
         bar.addEventListener(type, function (e) { e.stopPropagation(); });     // keep bar presses from moving the aim
     });
 

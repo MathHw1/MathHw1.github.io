@@ -27,6 +27,13 @@ function GameWorld() {
     this.whiteBall = new Ball(new Vector2(413,413),Color.white);
     this.blackBall = new Ball(new Vector2(1090,413),Color.black);
 
+    // Standard numbering: the yellow group is the solids 1-7 (the 1 sits at the front of the rack),
+    // the red group the stripes 9-15, the 8 in the middle, and the cue ball 0.
+    this.yellowBalls.forEach(function(ball, i){ ball.number = i + 1; });
+    this.redBalls.forEach(function(ball, i){ ball.number = i + 9; });
+    this.blackBall.number = 8;
+    this.whiteBall.number = 0;
+
     this.balls = [
     this.yellowBalls[0],
     this.yellowBalls[1],

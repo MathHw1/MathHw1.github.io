@@ -161,14 +161,48 @@ async function sha256(text) {
     return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// The owner can change the password in the Owner Panel. The new one lives on the lobby server, so the
+// server checks it. If the server can't be reached, the last password that worked on this device is
+// used instead (or the built-in one above, on a device that's never logged in).
+const SITE_LOGIN_URL = (/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname)
+    ? 'http://' + location.hostname + ':3000' : 'https://nebula-lobby-server.onrender.com') + '/site-login';
+const LAST_PASSWORD_KEY = 'mathhw-dev-pass-hash';
+const SERVER_WAIT_MS = 25000;      // the free server can take a while to wake up
+
+// true or false from the server, or null if it couldn't be reached.
+async function serverSaysYes(password) {
+    try {
+        const reply = await fetch(SITE_LOGIN_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password }),
+            signal: AbortSignal.timeout(SERVER_WAIT_MS)
+        });
+        if (!reply.ok) return null;
+        return (await reply.json()).ok === true;
+    } catch (_) { return null; }
+}
+
 async function devMode() {
     const password = window.prompt('Enter the password');
     if (password === null) return;
-    if (await sha256(password.trim()) !== DEV_PASSWORD_HASH) {
+    const button = $('devMode'), label = button.textContent;
+    button.textContent = 'Checking…';
+    button.disabled = true;
+    const hash = await sha256(password.trim());
+    let ok = await serverSaysYes(password.trim());
+    if (ok === null) {
+        let last = null;
+        try { last = localStorage.getItem(LAST_PASSWORD_KEY); } catch (_) {}
+        ok = hash === (last || DEV_PASSWORD_HASH);
+    }
+    button.textContent = label;
+    button.disabled = false;
+    if (!ok) {
         window.alert('That password isn’t right.');
         return;
     }
-    try { localStorage.setItem(DEV_ACCESS_KEY, 'yes'); } catch (_) {}
+    try { localStorage.setItem(DEV_ACCESS_KEY, 'yes'); localStorage.setItem(LAST_PASSWORD_KEY, hash); } catch (_) {}
     window.location.href = 'arcade.html';
 }
 

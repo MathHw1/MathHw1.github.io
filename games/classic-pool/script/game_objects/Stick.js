@@ -1,6 +1,7 @@
 "use strict";
 
 const KEY_TURN_SPEED = 0.025;
+const AIM_DEAD_ZONE = 45;    // closer than this to the white ball (table units), the aim stays put
 
 function Stick(position){
     this.position = position;
@@ -62,7 +63,8 @@ Stick.prototype.handleInput = function (delta) {
       // The cue points at the mouse or finger, so the ball goes where you're aiming.
       var opposite = Mouse.position.y - this.position.y;
       var adjacent = Mouse.position.x - this.position.x;
-      this.rotation = Math.atan2(opposite, adjacent);
+      if(opposite * opposite + adjacent * adjacent > AIM_DEAD_ZONE * AIM_DEAD_ZONE)
+        this.rotation = Math.atan2(opposite, adjacent);
     }
 };
 

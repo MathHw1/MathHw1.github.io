@@ -161,5 +161,58 @@ Ball.prototype.draw = function () {
     if(!this.visible)
         return;
 
-	Canvas2D.drawImage(this.sprite, this.position, 0, 1, new Vector2(25,25));
+	drawPoolBall(this.number, this.position);
 };
+
+// Real 8-ball colours: 1 yellow, 2 blue, 3 red, 4 purple, 5 orange, 6 green, 7 maroon, 8 black.
+// 9-15 are the same colours as stripes on white, and the cue ball is plain white.
+var BALL_COLOURS = ['#f8f6ee', '#f4c20d', '#1d4ed8', '#d62828', '#5b2a86', '#f07a1a', '#15803d', '#7f1d2d', '#111111'];
+
+function drawPoolBall(number, position){
+    var ctx = Canvas2D._canvasContext, scale = Canvas2D.scale, r = BALL_SIZE / 2;
+    var colour = BALL_COLOURS[number > 8 ? number - 8 : number] || BALL_COLOURS[0];
+    ctx.save();
+    ctx.scale(scale.x, scale.y);
+    ctx.translate(position.x, position.y);
+
+    ctx.beginPath();
+    ctx.arc(2, 3, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.clip();
+    if(number > 8){
+        ctx.fillStyle = BALL_COLOURS[0];
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.fillStyle = colour;
+        ctx.fillRect(-r, -r * 0.55, r * 2, r * 1.1);
+    }
+    else {
+        ctx.fillStyle = colour;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+    }
+    // Light from the top left and shade underneath, so it looks round.
+    var shine = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.05, 0, 0, r);
+    shine.addColorStop(0, 'rgba(255,255,255,0.6)');
+    shine.addColorStop(0.35, 'rgba(255,255,255,0)');
+    shine.addColorStop(1, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = shine;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+
+    if(number > 0){
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold ' + Math.round(r * 0.58) + 'px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(number), 0, r * 0.04);
+    }
+    ctx.restore();
+}

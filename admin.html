@@ -44,6 +44,38 @@
   </section>
   <div id="panel" class="hidden">
     <p><button id="refresh">Refresh</button> <button id="signOut">Forget this device</button></p>
+    <section id="chessCheats">
+      <h2>♟️ Chess Cheats</h2>
+      <p class="hint">For a Chess game open on this device, in the arcade or on its own, against the bot or two players on one device. They’re off in online games.</p>
+      <p id="chessStatus" class="hint">Looking for a Chess game…</p>
+      <div class="row">
+        <button data-cheat="win">🏆 Win now</button>
+        <button data-cheat="promote">👑 My pawns become queens</button>
+        <button data-cheat="undo">↩️ Undo a move</button>
+        <button data-cheat="turn">🔁 Make it my move</button>
+      </div>
+      <div class="row">
+        <button data-cheat="remove">➖ Remove their best piece</button>
+        <input id="cheatSquare" maxlength="2" placeholder="Square, like d8" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:150px;flex:none">
+        <button id="removeAt">Remove from that square</button>
+      </div>
+      <div class="row" id="cheatLevels">
+        <span class="hint" style="margin:0">Bot level:</span>
+        <button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button><button data-level="extreme">Extreme</button>
+        <button id="blunder">🤪 Blunder mode: off</button>
+      </div>
+      <p id="cheatMessage" class="hint" style="color:#fbbf24"></p>
+    </section>
+    <section id="sitePassword">
+      <h2>🔑 Site login password</h2>
+      <p class="hint">The password for the homepage’s Dev Mode button. It’s saved on the lobby server, so the new one works on every device.</p>
+      <form id="passwordForm">
+        <input id="newPassword" type="password" placeholder="New password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input id="newPassword2" type="password" placeholder="Type it again" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:6px">
+        <p><button id="savePassword">Save password</button></p>
+      </form>
+      <p id="passwordMessage" class="hint"></p>
+    </section>
     <section><h2>Players seen lately</h2><p class="hint">From online lobbies and leaderboards since the server last started.</p><div id="players"></div></section>
     <div id="boards"></div>
     <section><h2>Banned devices</h2><div id="banned"></div></section>
@@ -159,6 +191,58 @@
       if (problem.message !== 'denied') $('message').textContent = 'Couldn’t reach the server. It may be waking up, so try again in a minute.';
     });
   }
+  // ---------- Chess cheats ----------
+  // Sent to any Chess game open on this device. The game replies with what happened and its current state.
+  let cheatChannel = null;
+  try { cheatChannel = new BroadcastChannel('nebula-owner'); } catch (_) {}
+  let lastChessReply = 0;
+  function cheat(msg) {
+    if (!cheatChannel) { $('cheatMessage').textContent = 'This browser can’t send cheats to the game.'; return; }
+    cheatChannel.postMessage(Object.assign({ to: 'chess' }, msg));
+  }
+  if (cheatChannel) {
+    cheatChannel.onmessage = e => {
+      const s = e.data;
+      if (!s || s.from !== 'chess') return;
+      lastChessReply = Date.now();
+      $('chessStatus').textContent = !s.mode ? 'A Chess game is open but not playing yet.'
+        : (s.mode === 'online' ? 'Online game (cheats are off).' : (s.mode === 'local' ? 'Two players on this device' : 'Against the bot') + ' · ' + (s.over ? 'game over' : s.turn + ' to move'));
+      if (s.note) $('cheatMessage').textContent = s.note;
+      document.querySelectorAll('#cheatLevels [data-level]').forEach(b => b.classList.toggle('on', b.dataset.level === s.level));
+      $('blunder').textContent = '🤪 Blunder mode: ' + (s.blunder ? 'on' : 'off');
+      $('blunder').classList.toggle('on', !!s.blunder);
+    };
+    setInterval(() => {
+      if (Date.now() - lastChessReply > 4000) $('chessStatus').textContent = 'No Chess game open on this device. Open one in the arcade (or another tab), and this finds it.';
+      cheat({ action: 'ping' });
+    }, 2000);
+    cheat({ action: 'ping' });
+  }
+  document.querySelectorAll('[data-cheat]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.cheat === 'win' && !confirm('Win the current Chess game?')) return;
+    cheat({ action: b.dataset.cheat });
+  }));
+  $('removeAt').addEventListener('click', () => cheat({ action: 'remove', square: $('cheatSquare').value }));
+  document.querySelectorAll('#cheatLevels [data-level]').forEach(b => b.addEventListener('click', () => cheat({ action: 'level', level: b.dataset.level })));
+  $('blunder').addEventListener('click', () => cheat({ action: 'blunder', on: !$('blunder').classList.contains('on') }));
+
+  // ---------- Site login password ----------
+  $('passwordForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const first = $('newPassword').value.trim(), second = $('newPassword2').value.trim();
+    const say = text => { $('passwordMessage').textContent = text; };
+    if (first.length < 4) { say('Use at least 4 characters.'); return; }
+    if (first !== second) { say('Those two don’t match.'); return; }
+    say('Saving…');
+    try {
+      await call('site-password', { password: first });
+      $('newPassword').value = $('newPassword2').value = '';
+      say('Saved. The new password works on every device now, and the old one doesn’t.');
+    } catch (problem) {
+      say(problem.message === 'denied' ? '' : 'Couldn’t save it: the server may be waking up, so try again in a minute.');
+    }
+  });
+
   // A form, so the iPad keyboard's Go key unlocks it as well as the Open button.
   $('loginForm').addEventListener('submit', e => { e.preventDefault(); password = $('password').value; $('password').value = ''; $('password').blur(); open(); });
   $('refresh').addEventListener('click', open);

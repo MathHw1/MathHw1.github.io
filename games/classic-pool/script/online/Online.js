@@ -303,7 +303,9 @@ Online_Singleton.prototype.initUI = function () {
         '#lobby button{font:700 15px system-ui,sans-serif;border:0;border-radius:10px;padding:11px 16px;cursor:pointer;color:#fff;background:#7c3aed}' +
         '#lobby button.ghost{background:rgba(255,255,255,.08)}#lobby .row{display:flex;gap:8px;margin-top:10px}' +
         '#lobby input{flex:1;min-width:0;font:800 20px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;padding:10px 12px;' +
-        'border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#0b0f19;color:#fff}' +
+        'border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#0b0f19;color:#fff;' +
+        // The page turns off text selection for the game; iPad Safari won't type into a box inside that unless it's turned back on.
+        '-webkit-user-select:text;user-select:text;touch-action:manipulation}' +
         '#lobby .code{font:900 40px ui-monospace,monospace;letter-spacing:.25em;color:#fff;text-align:center;margin:10px 0;' +
         'padding:12px;border-radius:12px;background:#0b0f19;border:1px dashed rgba(167,139,250,.6);user-select:all}' +
         '#lobby .or{text-align:center;margin:14px 0 4px;font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.1em}' +
@@ -323,6 +325,7 @@ Online_Singleton.prototype.initUI = function () {
 
     var online = this;
     var open = false;
+    var joinDraft = '';     // what's typed in the code box, kept if the panel redraws
     function stop(e) { e.stopPropagation(); }   // keep lobby clicks away from the game's own menu buttons
     ['mousedown', 'mouseup', 'touchstart', 'touchend', 'keydown'].forEach(function (ev) {
         lobby.addEventListener(ev, stop);
@@ -354,12 +357,28 @@ Online_Singleton.prototype.initUI = function () {
             var stats = NebulaProfile.stats('pool', { wins: 0, losses: 0 });
             html += '<p>Play pool with up to 3 friends on other devices.</p>' +
                 '<p>Your rank: <b>' + NebulaScores.poolRank(stats.wins) + '</b> (' + stats.wins + ' wins, ' + stats.losses + ' losses)</p>' +
-                '<div class="row"><button data-a="create" style="flex:1">Create a lobby</button>' +
-                '<button data-a="join" style="flex:1">Join with a code</button></div>' +
+                '<div class="row"><button data-a="create" style="flex:1">Create a lobby</button></div>' +
+                '<div class="or">or join one</div>' +
+                '<form class="row" id="joinForm"><input id="joinCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" autocorrect="off" ' +
+                'autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="Lobby code"><button type="submit">Join</button></form>' +
                 (s && s !== 'playing' && s !== 'waiting' ? '<p class="msg">' + s + '</p>' : '') +
                 '<div class="row" style="justify-content:flex-end"><button class="ghost" data-a="close">Close</button></div>';
         }
+        var hadFocus = document.activeElement && document.activeElement.id === 'joinCode';
         lobby.innerHTML = html + '</div>';
+
+        var code = lobby.querySelector('#joinCode');
+        if (code) {
+            code.value = joinDraft;
+            code.addEventListener('input', function () { joinDraft = code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+            lobby.querySelector('#joinForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (joinDraft.length !== 5) { online.setStatus('Lobby codes are 5 letters or numbers.'); return; }
+                code.blur();
+                online.joinLobby(joinDraft);
+            });
+            if (hadFocus) code.focus();
+        }
 
         var list = lobby.querySelector('.players');
         if (list) NebulaLobby.fillRoster(list, online.lobby);
@@ -368,7 +387,6 @@ Online_Singleton.prototype.initUI = function () {
             b.addEventListener('click', function () {
                 var a = b.dataset.a;
                 if (a === 'create') online.createLobby();
-                else if (a === 'join') showTouchKeyboard({ title: 'Type your friend’s lobby code', maxLength: 5, exactLength: 5, okLabel: 'Join', onDone: function (code) { online.joinLobby(code); } });
                 else if (a === 'start') { if (online.lobby.allReady) online.startMatch(); }
                 else if (a === 'ready') online.lobby.setReady(!online.lobby.isReady);
                 else if (a === 'cancel') { online.leave(); online.setStatus(''); }

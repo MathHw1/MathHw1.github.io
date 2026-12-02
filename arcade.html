@@ -105,6 +105,10 @@
     <details class="mb-3 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 sm:px-5 py-3">
       <summary class="cursor-pointer select-none font-semibold text-violet-200">🛠️ Bugs &amp; fixes</summary>
       <ul class="mt-3 space-y-2 text-sm text-slate-300 list-disc pl-5">
+        <li><b>New games:</b> Slope Rider, Stickman Swing, Soccer Kick, Escape Road, Survival Race, Drive Mad and Escape Road City, plus a new <b>Updated Links</b> section with A Small World Cup and Fort Zone.</li>
+        <li><b>Notes:</b> opening your notes now just hides the game, so it’s exactly where you left it when you come back. This also fixes Tiny Turbo not loading the first time on an iPad.</li>
+        <li><b>Chess:</b> the board’s light and dark squares were the wrong way round, and there’s a new “Play on this device” mode for two players.</li>
+        <li><b>Pool:</b> on iPad the cue no longer swings around while you pull the power bar or aim near the ball, the join-code box works, and the balls are real numbered solids and stripes.</li>
         <li><b>New games:</b> Fort Zone, Tiny Fishing and A Small World Cup.</li>
         <li><b>Usernames:</b> the arcade asks for your username (or to confirm it) when you open it, and remembers it in more places so it survives app switches and cleared storage.</li>
         <li><b>Tiny Turbo:</b> the Blue Star Shell (last place gets one per race, and it hunts down 1st), rivals that spread out and chase the leader, every racer on the mini-map, solid friends' cars, and correct places in online races.</li>
@@ -238,8 +242,8 @@
 <script src="games/shared/touch-keyboard.js"></script>
 <script src="games/shared/scores.js"></script>
 <script>
-const GENRES = ['All', 'Action', 'Racing', 'Sports', 'Puzzle', 'Strategy'];
-const ICONS  = { All: '✨', Action: '⚡', Racing: '🏎️', Sports: '⚽', Puzzle: '🧩', Strategy: '🗺️' };
+const GENRES = ['All', 'Action', 'Racing', 'Sports', 'Puzzle', 'Strategy', 'Updated Links'];
+const ICONS  = { All: '✨', Action: '⚡', Racing: '🏎️', Sports: '⚽', Puzzle: '🧩', Strategy: '🗺️', 'Updated Links': '🔗' };
 
 // Left out on purpose: allow-popups and allow-top-navigation (they'd let a game leave the arcade).
 const GAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-orientation-lock';
@@ -404,28 +408,12 @@ const GAMES = [
     embed: 'https://www.worldguessr.com/' 
   },
   { 
-    title: 'Fort Zone',   
-    genre: 'Action',   
-    source: 'embed', 
-    desc: 'Battle royale: drop in, build, and be the last one standing.', 
-    img: 'games/fortzone/cover.jpg', 
-    embed: 'https://game.fortzone.games/fortzone/index.html' 
-  },
-  { 
     title: 'Tiny Fishing',   
     genre: 'Puzzle',   
     source: 'embed', 
     desc: 'Cast your line deep, reel in fish, and upgrade your rod.', 
     img: 'games/tiny-fishing/cover.jpg', 
     embed: 'https://tinyfishingame.com/play/tiny-fishing/' 
-  },
-  { 
-    title: 'A Small World Cup',   
-    genre: 'Sports',   
-    source: 'embed', 
-    desc: 'Wobbly one-button soccer: win the cup for your country.', 
-    img: 'games/a-small-world-cup/cover.jpg', 
-    embed: 'https://asmallworldcup.com/' 
   },
   { 
     title: 'Basketball Random',   
@@ -466,6 +454,78 @@ const GAMES = [
     desc: 'Wobbly two-player volleyball.', 
     img: 'games/volley-random/cover.jpg', 
     embed: 'https://gg.basketball-random.com/volley-random/' 
+  },
+  { 
+    title: 'Slope Rider',   
+    genre: 'Action',   
+    source: 'embed', 
+    desc: 'Sled down snowy slopes and dodge the drops.', 
+    img: 'games/slope-rider/cover.jpg', 
+    embed: 'https://1games.io/embed/slope-rider?pub_id=&preroll=0' 
+  },
+  { 
+    title: 'Stickman Swing',   
+    genre: 'Action',   
+    source: 'embed', 
+    desc: 'Swing from rope to rope and fly to the finish.', 
+    img: 'games/stickman-swing/cover.jpg', 
+    embed: 'https://1games.io/embed/stickman-swing?pub_id=&preroll=0' 
+  },
+  { 
+    title: 'Soccer Kick',   
+    genre: 'Sports',   
+    source: 'embed', 
+    desc: 'Flick your pieces and score goals.', 
+    img: 'games/soccer-kick/cover.jpg', 
+    embed: 'https://1games.io/embed/soccer-kick?pub_id=&preroll=0' 
+  },
+  { 
+    title: 'Escape Road',   
+    genre: 'Racing',   
+    source: 'embed', 
+    desc: 'Outrun the police for as long as you can.', 
+    img: 'games/escape-road/cover.jpg', 
+    embed: 'https://escaperoad.io/escape-road.embed' 
+  },
+  { 
+    title: 'Survival Race',   
+    genre: 'Racing',   
+    source: 'embed', 
+    desc: 'Stay on the falling floor longer than everyone else.', 
+    img: 'games/survival-race/cover.jpg', 
+    embed: 'https://escaperoad.io/survival-race.embed2' 
+  },
+  { 
+    title: 'Drive Mad',   
+    genre: 'Racing',   
+    source: 'embed', 
+    desc: 'Drive over wild tracks without flipping your truck.', 
+    img: 'games/drive-mad/cover.jpg', 
+    embed: 'https://www.drivemad.com/' 
+  },
+  { 
+    title: 'Escape Road City',   
+    genre: 'Racing',   
+    source: 'embed', 
+    desc: 'Escape the police through busy city streets.', 
+    img: 'games/escape-road-city/cover.jpg', 
+    embed: 'https://1games.io/embed/escape-road-city?pub_id=&preroll=0' 
+  },
+  { 
+    title: 'A Small World Cup',   
+    genre: 'Updated Links',   
+    source: 'embed', 
+    desc: 'Wobbly one-button soccer: win the cup for your country.', 
+    img: 'games/a-small-world-cup/cover.jpg', 
+    embed: 'https://asmallworldcuptopvaz.bitbucket.io/' 
+  },
+  { 
+    title: 'Fort Zone',   
+    genre: 'Updated Links',   
+    source: 'embed', 
+    desc: 'Battle royale: drop in, build, and be the last one standing.', 
+    img: 'games/fortzone/cover.jpg', 
+    embed: 'https://fortzonebattleroyale.com/' 
   }
 ];
 
@@ -478,6 +538,10 @@ function renderNav() {
       <span>${ICONS[g]}</span><span>${g}</span>
     </button>`).join('');
 }
+
+// True for a moment after the arcade moves focus into a game itself, so that isn't mistaken for leaving.
+let focusingGame = false;
+const FOCUS_GRACE_MS = 600;
 
 // Study mode: switching tabs or apps, or minimising, switches straight to the 📝 notes page (study mode).
 // Clicking into a game counts as staying (hasFocus covers the game frame), and our games report
@@ -508,6 +572,9 @@ function renderNav() {
   addEventListener('focus', showGame);
   addEventListener('pageshow', showGame);
   addEventListener('blur', () => {
+    // The arcade itself moves focus into a game as it loads. On an iPad that can look like leaving,
+    // which used to switch to notes and close the game on its first launch (Tiny Turbo).
+    if (focusingGame) return;
     // Focus moving into a game frame isn't leaving. Anything else is, so switch straight away.
     const intoGame = document.activeElement && document.activeElement.tagName === 'IFRAME';
     if (!intoGame) toStudy();
@@ -734,7 +801,9 @@ $('frame').addEventListener('load', () => {
   if (current && current.embed && $('frame').hasAttribute('src') && ++frameLoads > 1) { leftGame = true; showTip(); }
   // Give the game keyboard focus straight away, so arrow keys / WASD work without clicking in first.
   // This has to happen outside the try: games from other sites throw on contentWindow access.
+  focusingGame = true;
   $('frame').focus();
+  setTimeout(() => { focusingGame = false; }, FOCUS_GRACE_MS);
   try {
     const w = $('frame').contentWindow;
     w.addEventListener('keydown', onKey);
@@ -998,11 +1067,13 @@ let panicked = false;
 
 function setPanic(on) {
   panicked = on;
-  if (on) { closePlayer(); showNotes($('subject').value); }
+  if (on) showNotes($('subject').value);
   else if (notesSubject) { clearTimeout(saveTimer); store(NOTES_KEY + notesSubject, $('notesText').value); }
   // Leaving study mode: our games blank themselves when you switch away, so tell the open one to show again.
   if (!on) { try { $('frame').contentWindow.postMessage({ nebula: 'stay' }, location.origin); } catch (_) {} }
   $('app').classList.toggle('hidden', on);
+  // An open game is only hidden behind the notes, never closed, so it carries on from the same spot.
+  if (current) { $('player').classList.toggle('hidden', on); lockPage(!on); }
   $('panicFab').classList.toggle('hidden', on);
   document.querySelectorAll('.tk-screen').forEach(screen => { screen.style.display = on ? 'none' : ''; });   // e.g. the username box
   $('decoy').classList.toggle('hidden', !on);

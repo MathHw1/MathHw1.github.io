@@ -30,8 +30,8 @@ function initScoreboard() {
     }
 
     function dot(color) {
-        if (color === Color.red) return '<span class="dot" style="background:#dc2626" title="Red balls"></span>';
-        if (color === Color.yellow) return '<span class="dot" style="background:#facc15" title="Yellow balls"></span>';
+        if (color === Color.yellow) return '<span class="dot" style="background:#f4c20d" title="Solids (1-7)"></span>';
+        if (color === Color.red) return '<span class="dot" style="background:linear-gradient(#fff 0 28%,#d62828 28% 72%,#fff 72%)" title="Stripes (9-15)"></span>';
         return '<span class="dot" title="Colour not picked yet"></span>';
     }
 

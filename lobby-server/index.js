@@ -69,6 +69,11 @@ const seenDevices = new Map();     // deviceId -> { name, game, at }
 const MAX_SEEN = 500;
 // Owner-granted extras, by device: { coins: true, speed: 1, 2 or 3 }.
 const perks = new Map();
+// The homepage's Dev Mode login. Starts as the password built into study/app.js; the owner can change it in
+// the Owner Panel, and the new one is saved with everything else. Stored as a SHA-256 hash, never as text.
+const DEFAULT_SITE_PASSWORD_HASH = process.env.SITE_PASSWORD_HASH || '9514bda5f1da3a11c1ec2b4d40252bcc327a89cc4cc0f01f673048a551333d08';
+let sitePasswordHash = null;       // null = still the default
+const sha256 = text => crypto.createHash('sha256').update(String(text)).digest('hex');
 
 function noteDevice(deviceId, name, game) {
     if (typeof deviceId !== 'string' || !DEVICE_PATTERN.test(deviceId)) return;
@@ -83,7 +88,7 @@ const store = createStore();
 function snapshot() {
     return {
         scores: Object.fromEntries(scores), banned: [...bannedDevices], unbanned: [...unbannedDevices],
-        bannedNames: [...bannedNames], perks: [...perks], seen: [...seenDevices]
+        bannedNames: [...bannedNames], perks: [...perks], seen: [...seenDevices], sitePasswordHash
     };
 }
 function restore(saved) {
@@ -96,6 +101,7 @@ function restore(saved) {
     for (const name of saved.bannedNames || []) bannedNames.add(name);
     for (const [id, extras] of saved.perks || []) perks.set(id, extras);
     for (const [id, info] of saved.seen || []) seenDevices.set(id, info);
+    if (typeof saved.sitePasswordHash === 'string' && /^[0-9a-f]{64}$/.test(saved.sitePasswordHash)) sitePasswordHash = saved.sitePasswordHash;
 }
 const submits = new Map();         // address -> { count, resetAt }
 
@@ -348,6 +354,38 @@ app.get('/admin/view', (req, res) => {
     if (tooManySubmits(req)) return res.sendStatus(429);
     if (!isOwner(req)) return res.sendStatus(401);
     res.json(adminView());
+});
+
+// ---------- Homepage login ----------
+
+const sameHash = (a, b) => crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+
+app.options('/site-login', (req, res) => {
+    if (!allowSite(req, res)) return res.sendStatus(403);
+    res.set('Access-Control-Allow-Methods', 'POST');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+    res.sendStatus(204);
+});
+
+// Checks a Dev Mode password. Rate-limited like score submits, so it can't be guessed quickly.
+app.post('/site-login', express.json({ limit: '1kb' }), (req, res) => {
+    if (!allowSite(req, res)) return res.sendStatus(403);
+    if (tooManySubmits(req)) return res.sendStatus(429);
+    const password = req.body && req.body.password;
+    if (typeof password !== 'string' || password.length > 200) return res.sendStatus(400);
+    res.json({ ok: sameHash(sha256(password.trim()), sitePasswordHash || DEFAULT_SITE_PASSWORD_HASH) });
+});
+
+// The owner sets a new Dev Mode password. Registered before /admin/:action, which would otherwise catch it.
+app.post('/admin/site-password', express.json({ limit: '1kb' }), (req, res) => {
+    if (!allowSite(req, res)) return res.sendStatus(403);
+    if (tooManySubmits(req)) return res.sendStatus(429);
+    if (!isOwner(req)) return res.sendStatus(401);
+    const password = req.body && req.body.password;
+    if (typeof password !== 'string' || password.trim().length < 4 || password.length > 200) return res.sendStatus(400);
+    sitePasswordHash = sha256(password.trim());
+    store.changed();
+    res.json({ ok: true });
 });
 
 app.post('/admin/:action', express.json({ limit: '1kb' }), (req, res) => {

@@ -37,7 +37,7 @@ const FLAG_GRACE_MS = 2000;         // online: time allowed for a last-second mo
 
 
 let chess = new Chess();
-let mode = null;            // 'bot' or 'online'
+let mode = null;            // 'bot', 'online' or 'local' (two players taking turns on one device)
 let myColor = 'w';
 let level = 'easy';
 let minutes = 10;           // chosen on the start screen; 0 = no clock
@@ -50,6 +50,7 @@ let lastMove = null;
 let hintMove = null;
 let thinking = false;
 let over = false;
+let blunderMode = false;    // owner cheat: the bot plays random moves
 
 // ---------- Board ----------
 
@@ -63,7 +64,7 @@ function buildBoard() {
     ranks.forEach(rank => files.forEach(file => {
         const el = document.createElement('div');
         const name = file + rank;
-        el.className = 'sq ' + ((FILES.indexOf(file) + rank) % 2 ? 'l' : 'd');
+        el.className = 'sq ' + ((FILES.indexOf(file) + rank) % 2 ? 'd' : 'l');   // a1 is dark, h1 is light
         el.dataset.sq = name;
         squares[name] = el;
         board.appendChild(el);
@@ -101,8 +102,8 @@ function render() {
     renderStatus();
     renderClocks();
     renderTaken();
-    $('undoBtn').disabled = !(mode === 'bot' && !over && !thinking && chess.turn() === myColor && chess.history().length >= 2);
-    $('hintBtn').disabled = !(mode === 'bot' && !over && !thinking && chess.turn() === myColor);
+    $('undoBtn').disabled = !(canTakeBack() && myTurn());
+    $('hintBtn').disabled = !((mode === 'bot' || mode === 'local') && myTurn());
     $('resignBtn').disabled = over;
 }
 
@@ -112,13 +113,16 @@ function renderStatus() {
     s.classList.remove('alert');
     if (over) text = 'Game over';
     else if (online.notice) text = online.notice;
-    else if (chess.turn() !== myColor) text = mode === 'bot' ? '🤖 The bot is thinking…' : '⏳ Waiting for your friend…';
-    else if (chess.in_check()) { text = '⚠️ Check! Your king is under attack. You must protect it.'; s.classList.add('alert'); }
+    else if (chess.turn() !== mover()) text = mode === 'bot' ? '🤖 The bot is thinking…' : '⏳ Waiting for your friend…';
+    else if (chess.in_check()) {
+        text = mode === 'local' ? `⚠️ Check! ${COLOR_NAMES[chess.turn()]}’s king is under attack and must be protected.` : '⚠️ Check! Your king is under attack. You must protect it.';
+        s.classList.add('alert');
+    }
     else if (selected) {
         const p = chess.get(selected);
         text = `The ${PIECE_NAMES[p.type].toLowerCase()} ${HOW_THEY_MOVE[p.type]}`;
     }
-    else text = 'Your turn! Tap a piece to see where it can go.';
+    else text = mode === 'local' ? `${COLOR_NAMES[chess.turn()]}’s turn. Tap a piece to see where it can go.` : 'Your turn! Tap a piece to see where it can go.';
     s.textContent = text;
 }
 
@@ -137,8 +141,15 @@ function renderTaken() {
 
 // ---------- Moving pieces ----------
 
+const COLOR_NAMES = { w: 'White', b: 'Black' };
+
+// The colour the person at this screen is moving now. Two players on one device take turns.
+function mover() {
+    return mode === 'local' ? chess.turn() : myColor;
+}
+
 function myTurn() {
-    return !over && !thinking && chess.turn() === myColor;
+    return !over && !thinking && chess.turn() === mover();
 }
 
 function select(square) {
@@ -151,7 +162,7 @@ function onSquare(square) {
     if (!myTurn()) return;
     if (selected && targets.some(m => m.to === square)) { tryMove(selected, square); return; }
     const p = chess.get(square);
-    select(p && p.color === myColor && square !== selected ? square : null);
+    select(p && p.color === mover() && square !== selected ? square : null);
 }
 
 function tryMove(from, to) {
@@ -165,7 +176,7 @@ function askPromotion(from, to) {
     choices.innerHTML = '';
     ['q', 'r', 'b', 'n'].forEach(type => {
         const b = document.createElement('button');
-        b.innerHTML = `<span class="piece ${myColor}" style="font-size:40px">${GLYPHS[type]}</span><span>${PIECE_NAMES[type]}</span>`;
+        b.innerHTML = `<span class="piece ${mover()}" style="font-size:40px">${GLYPHS[type]}</span><span>${PIECE_NAMES[type]}</span>`;
         b.addEventListener('click', () => { $('promo').classList.add('hidden'); doMove(from, to, type); });
         choices.appendChild(b);
     });
@@ -187,7 +198,11 @@ function doMove(from, to, promotion, fromFriend) {
 }
 
 function checkGameOver() {
-    if (chess.in_checkmate()) {
+    if (chess.in_checkmate() && mode === 'local') {
+        const winner = COLOR_NAMES[chess.turn() === 'w' ? 'b' : 'w'];
+        finish(`🏆 Checkmate! ${winner} wins!`, `${COLOR_NAMES[chess.turn()]}’s king has no way to escape. Good game, both of you!`);
+    }
+    else if (chess.in_checkmate()) {
         const iWon = chess.turn() !== myColor;
         finish(iWon ? '🏆 Checkmate! You win!' : 'Checkmate. You lost.',
             iWon ? 'The other king has no way to escape. Nice game!' : 'Your king had no way to escape. Good try!');
@@ -271,8 +286,11 @@ setInterval(() => {
     const before = clock[turn];
     clock[turn] -= passed;
     renderClocks();
-    if (turn === myColor) lowTimeBeep(before, clock[turn]);
-    if (turn === myColor && clock[turn] <= 0) {
+    if (turn === mover()) lowTimeBeep(before, clock[turn]);
+    if (mode === 'local' && clock[turn] <= 0) {
+        finish(`⏰ ${COLOR_NAMES[turn]} ran out of time.`, `${COLOR_NAMES[turn === 'w' ? 'b' : 'w']} wins on time!`);
+    }
+    else if (turn === myColor && clock[turn] <= 0) {
         if (mode === 'online') online.send({ t: 'flag' });
         finish('⏰ Out of time. You lost.', 'Your clock reached zero. Try a longer time next game!');
     }
@@ -335,7 +353,7 @@ async function botMove() {
     // Extreme uses less time when its clock is low, instead of running out.
     if (minutes > 0 && level === 'extreme') go = 'go movetime ' + Math.max(100, Math.min(1500, Math.floor(clock[chess.turn()] / 30)));
 
-    let uci = Math.random() < settings.mistakes ? randomMove() : await askEngine(chess.fen(), settings.skill, go);
+    let uci = blunderMode || Math.random() < settings.mistakes ? randomMove() : await askEngine(chess.fen(), settings.skill, go);
     const wait = MIN_BOT_THINK_MS - (performance.now() - started);
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     if (id !== gameId || over) return;
@@ -358,10 +376,15 @@ async function showHint() {
     $('status').textContent = `💡 Try moving your ${PIECE_NAMES[p.type].toLowerCase()} from ${hintMove[0]} to ${hintMove[1]} (shown in green).`;
 }
 
+function canTakeBack() {
+    if (mode === 'local') return chess.history().length >= 1;
+    return mode === 'bot' && chess.history().length >= 2;
+}
+
 function takeBack() {
-    if (mode !== 'bot' || !myTurn() || chess.history().length < 2) return;
+    if (!canTakeBack() || !myTurn()) return;
     chess.undo();
-    chess.undo();
+    if (mode === 'bot') chess.undo();    // the bot's reply and your move; two players undo one move
     const history = chess.history({ verbose: true });
     const last = history[history.length - 1];
     lastMove = last ? [last.from, last.to] : null;
@@ -382,13 +405,14 @@ function startGame(newMode, color, newLevel) {
     clock = { w: minutes * 60000, b: minutes * 60000 };
     selected = null; targets = []; lastMove = null; hintMove = null; thinking = false; over = false;
 
-    $('nameThem').textContent = mode === 'bot' ? 'Bot (' + LEVELS[level].name + ')' : 'Friend';
+    $('nameThem').textContent = mode === 'bot' ? 'Bot (' + LEVELS[level].name + ')' : mode === 'local' ? 'Black' : 'Friend';
+    document.querySelector('#clockMe .who').textContent = mode === 'local' ? 'White' : 'You';
     $('home').classList.add('hidden');
     $('over').classList.add('hidden');
     $('promo').classList.add('hidden');
     $('game').classList.remove('hidden');
-    $('hintBtn').classList.toggle('hidden', mode !== 'bot');
-    $('undoBtn').classList.toggle('hidden', mode !== 'bot');
+    $('hintBtn').classList.toggle('hidden', mode === 'online');
+    $('undoBtn').classList.toggle('hidden', mode === 'online');
 
     buildBoard();
     render();
@@ -414,6 +438,12 @@ function toMenu() {
 
 function resign() {
     if (over || !mode) return;
+    if (mode === 'local') {
+        const quitter = chess.turn();
+        if (!confirm(COLOR_NAMES[quitter] + ', give up this game?')) return;
+        finish(`🏳️ ${COLOR_NAMES[quitter]} resigned.`, `${COLOR_NAMES[quitter === 'w' ? 'b' : 'w']} wins!`);
+        return;
+    }
     if (!confirm('Give up this game?')) return;
     if (mode === 'online') online.send({ t: 'resign' });
     finish('You resigned.', 'No worries. Every game is good practice!');
@@ -421,6 +451,7 @@ function resign() {
 
 function playAgain() {
     if (mode === 'bot') { startGame('bot', myColor); return; }
+    if (mode === 'local') { startGame('local', 'w'); return; }
     online.rematchMine = true;
     online.send({ t: 'rematch' });
     if (online.rematchTheirs) online.startRematch();
@@ -597,6 +628,7 @@ $('levels').addEventListener('click', e => {
     startGame('bot', color, b.dataset.level);
 });
 
+$('localBtn').addEventListener('click', () => startGame('local', 'w'));
 $('createBtn').addEventListener('click', () => online.create());
 // Lobby codes use the on-screen keyboard, so an iPad's own keyboard doesn't cover the page.
 $('joinCode').classList.add('hidden');
@@ -648,6 +680,102 @@ window.addEventListener('pointerup', e => {
     const sq = el && el.closest && el.closest('[data-sq]');
     if (sq && sq.dataset.sq !== start && targets.some(m => m.to === sq.dataset.sq)) tryMove(selected, sq.dataset.sq);
 });
+
+// ---------- Owner cheats ----------
+// The Owner Panel (admin.html) sends these over a BroadcastChannel to any Chess game open on the same
+// device, including inside the arcade. They only work against the bot or two players on one device:
+// in an online game they'd put the two screens out of step.
+const PIECE_VALUES = { q: 9, r: 5, b: 3, n: 3, p: 1 };
+
+function cheatStatus(note) {
+    return {
+        from: 'chess', note: note || '', mode, over, level, blunder: blunderMode,
+        turn: mode ? COLOR_NAMES[chess.turn()] : null, you: mode ? COLOR_NAMES[mover()] : null
+    };
+}
+
+function afterCheat() {
+    gameId++;              // drop any move the bot was in the middle of
+    thinking = false;
+    selected = null; targets = []; hintMove = null;
+    const history = chess.history({ verbose: true }), last = history[history.length - 1];
+    lastMove = last ? [last.from, last.to] : null;
+    render();
+    if (!checkGameOver() && mode === 'bot' && chess.turn() !== myColor) botMove();
+}
+
+function applyCheat(msg) {
+    if (msg.action === 'ping') return cheatStatus();
+    if (!mode) return cheatStatus('No chess game is running. Start one, then try again.');
+    if (mode === 'online') return cheatStatus('Cheats are off in online games, since they’d put the two boards out of step.');
+    if (over && msg.action !== 'level' && msg.action !== 'blunder') return cheatStatus('This game is over. Start a new one first.');
+    // "You" in a bot game is your colour; with two players on one device it's whoever's turn it is.
+    const me = mode === 'local' ? chess.turn() : myColor, them = me === 'w' ? 'b' : 'w';
+    const all = chess.SQUARES.map(sq => ({ sq, p: chess.get(sq) })).filter(x => x.p);
+
+    switch (msg.action) {
+        case 'win':
+            finish(mode === 'local' ? `🏆 ${COLOR_NAMES[me]} wins!` : '🏆 You win!', 'The owner gave this game the win.');
+            return cheatStatus('Done: the game is won.');
+        case 'remove': {
+            let target = typeof msg.square === 'string' ? msg.square.trim().toLowerCase() : '';
+            if (target) {
+                const p = chess.SQUARES.includes(target) && chess.get(target);
+                if (!p || p.color !== them || p.type === 'k') return cheatStatus('There’s no opponent piece (other than the king) on ' + (target || 'that square') + '.');
+            } else {
+                const best = all.filter(x => x.p.color === them && x.p.type !== 'k').sort((a, b) => PIECE_VALUES[b.p.type] - PIECE_VALUES[a.p.type])[0];
+                if (!best) return cheatStatus('The opponent only has a king left.');
+                target = best.sq;
+            }
+            const removed = chess.get(target);
+            chess.remove(target);
+            afterCheat();
+            return cheatStatus(`Removed the opponent’s ${PIECE_NAMES[removed.type].toLowerCase()} from ${target}.`);
+        }
+        case 'promote': {
+            const pawns = all.filter(x => x.p.color === me && x.p.type === 'p');
+            if (!pawns.length) return cheatStatus('You have no pawns to promote.');
+            pawns.forEach(x => { chess.remove(x.sq); chess.put({ type: 'q', color: me }, x.sq); });
+            afterCheat();
+            return cheatStatus(`Turned ${pawns.length} pawn${pawns.length === 1 ? '' : 's'} into queens.`);
+        }
+        case 'undo':
+            if (!chess.history().length) return cheatStatus('There are no moves to undo.');
+            chess.undo();
+            // Against the bot, undo back to your own turn, or the bot would just play again.
+            if (mode === 'bot' && chess.turn() !== myColor && chess.history().length) chess.undo();
+            afterCheat();
+            return cheatStatus('Took back the last move.');
+        case 'turn': {
+            if (chess.turn() === me && mode !== 'local') return cheatStatus('It’s already your turn.');
+            // Flip whose move it is. En passant only exists for one move, so it's cleared.
+            const parts = chess.fen().split(' ');
+            parts[1] = parts[1] === 'w' ? 'b' : 'w';
+            parts[3] = '-';
+            if (!chess.load(parts.join(' '))) return cheatStatus('Can’t switch turns here: the other king is in check.');
+            afterCheat();
+            return cheatStatus(`It’s ${COLOR_NAMES[chess.turn()]}’s move now.`);
+        }
+        case 'level':
+            if (!LEVELS[msg.level]) return cheatStatus('That isn’t a bot level.');
+            level = msg.level;
+            if (mode === 'bot') $('nameThem').textContent = 'Bot (' + LEVELS[level].name + ')';
+            return cheatStatus('The bot is now on ' + LEVELS[level].name + '.');
+        case 'blunder':
+            blunderMode = !!msg.on;
+            return cheatStatus(blunderMode ? 'Blunder mode is on: the bot plays random moves.' : 'Blunder mode is off.');
+    }
+    return cheatStatus('Unknown cheat.');
+}
+
+try {
+    const ownerChannel = new BroadcastChannel('nebula-owner');
+    ownerChannel.onmessage = e => {
+        const msg = e.data;
+        if (!msg || msg.to !== 'chess') return;
+        ownerChannel.postMessage(applyCheat(msg));
+    };
+} catch (_) {}   // very old browsers don't have BroadcastChannel; the cheats just won't reach them
 
 fillHowTo();
 NebulaLobby.warmUp();
