@@ -517,7 +517,8 @@ const GAMES = [
     source: 'embed', 
     desc: 'Wobbly one-button soccer: win the cup for your country.', 
     img: 'games/a-small-world-cup/cover.jpg', 
-    embed: 'https://asmallworldcuptopvaz.bitbucket.io/' 
+    // Just the game: the page at this site's root wraps it in a header, sidebar and ads.
+    embed: 'https://asmallworldcuptopvaz.bitbucket.io/a-small-world-cup/' 
   },
   { 
     title: 'Fort Zone',   
@@ -525,7 +526,9 @@ const GAMES = [
     source: 'embed', 
     desc: 'Battle royale: drop in, build, and be the last one standing.', 
     img: 'games/fortzone/cover.jpg', 
-    embed: 'https://fortzonebattleroyale.com/' 
+    // Just the game. fortzonebattleroyale.com is a long page of info and ads; its Play button loads this.
+    embed: 'https://s3.eponesh.com/games/19252/', 
+    extraLoads: 1   // it reloads itself once as it starts, which isn't leaving the game
   }
 ];
 
@@ -798,7 +801,8 @@ function fitFrame() {
 new ResizeObserver(fitFrame).observe($('frameBox'));
 
 $('frame').addEventListener('load', () => {
-  if (current && current.embed && $('frame').hasAttribute('src') && ++frameLoads > 1) { leftGame = true; showTip(); }
+  // A second load means a link took you away from the game, unless the game reloads itself on start (extraLoads).
+  if (current && current.embed && $('frame').hasAttribute('src') && ++frameLoads > 1 + (current.extraLoads || 0)) { leftGame = true; showTip(); }
   // Give the game keyboard focus straight away, so arrow keys / WASD work without clicking in first.
   // This has to happen outside the try: games from other sites throw on contentWindow access.
   focusingGame = true;
